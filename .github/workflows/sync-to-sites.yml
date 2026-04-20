@@ -1,0 +1,35 @@
+name: Sync script.js to site repos
+
+on:
+  push:
+    branches: [main]
+    paths: [script.js]
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Sync script.js to website-bubblefam and website-pixelwg
+        env:
+          GH_TOKEN: ${{ secrets.SYNC_TOKEN }}
+        run: |
+          for REPO in soeler1337/website-bubblefam soeler1337/website-pixelwg; do
+            echo "Syncing to $REPO..."
+            SHA=$(gh api repos/$REPO/contents/script.js --jq '.sha' 2>/dev/null || echo "")
+            CONTENT=$(base64 -w 0 script.js)
+            if [ -n "$SHA" ]; then
+              gh api repos/$REPO/contents/script.js \
+                -X PUT \
+                -f message="chore: sync script.js from community-core [skip ci]" \
+                -f content="$CONTENT" \
+                -f sha="$SHA"
+            else
+              gh api repos/$REPO/contents/script.js \
+                -X PUT \
+                -f message="chore: sync script.js from community-core [skip ci]" \
+                -f content="$CONTENT"
+            fi
+            echo "Done: $REPO"
+          done
