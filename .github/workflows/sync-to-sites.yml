@@ -15,21 +15,31 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.SYNC_TOKEN }}
         run: |
+          CONTENT=$(base64 -w 0 script.js)
+
           for REPO in soeler1337/website-bubblefam soeler1337/website-pixelwg; do
-            echo "Syncing to $REPO..."
-            SHA=$(gh api repos/$REPO/contents/script.js --jq '.sha' 2>/dev/null || echo "")
-            CONTENT=$(base64 -w 0 script.js)
-            if [ -n "$SHA" ]; then
-              gh api repos/$REPO/contents/script.js \
-                -X PUT \
-                -f message="chore: sync script.js from community-core [skip ci]" \
-                -f content="$CONTENT" \
-                -f sha="$SHA"
-            else
-              gh api repos/$REPO/contents/script.js \
-                -X PUT \
-                -f message="chore: sync script.js from community-core [skip ci]" \
-                -f content="$CONTENT"
+            echo "=== Syncing to $REPO ==="
+
+            # Detect all branches to update: main + GitHub Pages source branch
+            PAGES_BRANCH=$(gh api repos/$REPO/pages --jq '.source.branch' 2>/dev/null || echo "")
+            BRANCHES="main"
+            if [ -n "$PAGES_BRANCH" ] && [ "$PAGES_BRANCH" != "main" ]; then
+              BRANCHES="main $PAGES_BRANCH"
             fi
-            echo "Done: $REPO"
+
+            for BRANCH in $BRANCHES; do
+              echo "  -> Branch: $BRANCH"
+              SHA=$(gh api repos/$REPO/contents/script.js?ref=$BRANCH --jq '.sha' 2>/dev/null || echo "")
+              if [ -n "$SHA" ]; then
+                gh api repos/$REPO/contents/script.js \
+                  -X PUT \
+                  -f message="chore: sync script.js from community-core [skip ci]" \
+                  -f content="$CONTENT" \
+                  -f sha="$SHA" \
+                  -f branch="$BRANCH"
+                echo "  Updated $BRANCH"
+              else
+                echo "  Skipped $BRANCH (script.js not found there)"
+              fi
+            done
           done
