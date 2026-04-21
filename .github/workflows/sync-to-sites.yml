@@ -5,6 +5,9 @@ on:
     branches: [main]
     paths: [script.js]
 
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
 jobs:
   sync:
     runs-on: ubuntu-latest
@@ -15,12 +18,16 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.SYNC_TOKEN }}
         run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "ERROR: SYNC_TOKEN secret is not set or empty."
+            exit 1
+          fi
+
           CONTENT=$(base64 -w 0 script.js)
 
           for REPO in soeler1337/website-bubblefam soeler1337/website-pixelwg; do
             echo "=== Syncing to $REPO ==="
 
-            # Detect all branches to update: main + GitHub Pages source branch
             PAGES_BRANCH=$(gh api repos/$REPO/pages --jq '.source.branch' 2>/dev/null || echo "")
             BRANCHES="main"
             if [ -n "$PAGES_BRANCH" ] && [ "$PAGES_BRANCH" != "main" ]; then
@@ -39,7 +46,7 @@ jobs:
                   -f branch="$BRANCH"
                 echo "  Updated $BRANCH"
               else
-                echo "  Skipped $BRANCH (script.js not found there)"
+                echo "  Skipped $BRANCH (script.js not found)"
               fi
             done
           done
